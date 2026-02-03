@@ -1,3 +1,6 @@
+# Updated docker-compose.yml with Backend and Frontend
+
+version: '3.8'
 
 x-airflow-common:
   &airflow-common
@@ -168,17 +171,34 @@ services:
     volumes:
       - ./:/sources
 
-  airflow-cli:
-    <<: *airflow-common
-    profiles:
-      - debug
+  # Backend API Service
+  backend:
+    build: 
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: weather-backend-api
+    ports:
+      - "8000:8000"
     environment:
-      <<: *airflow-common-env
-      CONNECTION_CHECK_MAX_COUNT: "0"
-    command:
-      - bash
-      - -c
-      - airflow
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-airflow}:${POSTGRES_PASSWORD:-airflow}@postgres:5432/${POSTGRES_DB:-airflow}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: always
+
+  # Frontend Service
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: weather-frontend
+    ports:
+      - "3000:80"
+    environment:
+      - REACT_APP_API_URL=http://localhost:8000
+    depends_on:
+      - backend
+    restart: always
 
 volumes:
   postgres-db-volume:
